@@ -4,6 +4,8 @@ export const ANON='sb_publishable_jQa1Wg_EQF9Xiv_Uv5LpKg_zgjHxJdS';
 const PATH='leonardo/db.json';
 export const FLEET=[{"id": "mercedes-c", "name": "Mercedes Classe C", "price": 900, "available": true, "stock": 1}, {"id": "vw-golf", "name": "Volkswagen Golf 8", "price": 600, "available": true, "stock": 2}, {"id": "peugeot-2008", "name": "Peugeot 2008", "price": 400, "available": true, "stock": 1}, {"id": "dacia-duster", "name": "Dacia Duster", "price": 400, "available": true, "stock": 1}, {"id": "hyundai-i20", "name": "Hyundai i20", "price": 300, "available": true, "stock": 2}, {"id": "peugeot-208", "name": "Peugeot 208", "price": 350, "available": true, "stock": 3}, {"id": "audi-q7", "name": "Audi Q7", "price": 1000, "available": true, "stock": 1}, {"id": "renault-clio", "name": "Renault Clio 4", "price": 200, "available": true, "stock": 3}, {"id": "seat-leon", "name": "Seat Leon FR", "price": 500, "available": true, "stock": 1}, {"id": "hyundai-accent", "name": "Hyundai Accent", "price": 300, "available": true, "stock": 1}, {"id": "vw-touareg", "name": "Volkswagen Touareg", "price": 1000, "available": true, "stock": 1}, {"id": "cupra-formentor", "name": "Cupra Formentor", "price": 700, "available": true, "stock": 1}, {"id": "renault-megane", "name": "Renault Megane", "price": 400, "available": true, "stock": 1},{"id":"hyundai-tucson","name":"Hyundai Tucson","price":700,"available":true,"stock":1},{"id":"alfa-stelvio","name":"Alfa Romeo Stelvio","price":900,"available":true,"stock":1},{"id":"mercedes-cla","name":"Mercedes CLA AMG","price":1200,"available":true,"stock":1},{"id":"vw-troc","name":"Volkswagen T-Roc","price":600,"available":true,"stock":1},{"id":"porsche-macan","name":"Porsche Macan","price":1500,"available":true,"stock":1},{"id":"dacia-sandero","name":"Dacia Sandero","price":250,"available":true,"stock":1},{"id":"renault-clio5","name":"Renault Clio 5","price":300,"available":true,"stock":1}];
 export const seed=()=>({cars:structuredClone(FLEET),reservations:[]});
+export const SN_CODE={'mercedes-c':'MER-C','vw-golf':'VW-G8','peugeot-2008':'PEU-2008','dacia-duster':'DAC-DUS','hyundai-i20':'HYU-I20','peugeot-208':'PEU-208','audi-q7':'AUD-Q7','renault-clio':'REN-CL4','seat-leon':'SEA-LEO','hyundai-accent':'HYU-ACC','vw-touareg':'VW-TOU','cupra-formentor':'CUP-FOR','renault-megane':'REN-MEG','hyundai-tucson':'HYU-TUC','alfa-stelvio':'ALF-STE','mercedes-cla':'MER-CLA','vw-troc':'VW-TROC','porsche-macan':'POR-MAC','dacia-sandero':'DAC-SAN','renault-clio5':'REN-CL5'};
+export const snOf=(id,u)=>'LC-'+(SN_CODE[id]||String(id).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))+'-'+String(u).padStart(2,'0');
 export const stockOf=c=>{const n=parseInt(c&&c.stock,10);return Number.isFinite(n)?Math.min(999,Math.max(0,n)):1;};
 export const todayISO=()=>new Date().toISOString().slice(0,10);
 // Stock dérivé des réservations: pending+confirmed consomment 1 unité sur [debut,fin).
@@ -20,7 +22,7 @@ export function enrichCars(db){
   const taken=new Set(active.map(r=>parseInt(r.unit,10)).filter(u=>u>=1&&u<=stock));
   let legacy=active.filter(r=>!(parseInt(r.unit,10)>=1)).length;
   for(let u=stock;u>=1&&legacy>0;u--){if(!taken.has(u)){taken.add(u);legacy--;}}
-  const units=Array.from({length:stock},(_,i)=>({unit:i+1,available:Boolean(c.available)&&!taken.has(i+1)}));
+  const units=Array.from({length:stock},(_,i)=>({unit:i+1,sn:snOf(c.id,i+1),available:Boolean(c.available)&&!taken.has(i+1)}));
   return {...c,stock,reserved,remaining,nextReturn,units,availableNow:Boolean(c.available)&&remaining>0};
  });
 }
@@ -126,7 +128,7 @@ export const isVerified=u=>Boolean(u&&(u.email_confirmed_at||u.confirmed_at));
 // Profile (nom complet / téléphone / adresse) stored in Supabase Auth DB
 // (auth.users user_metadata) — persistent, per-user, no extra table/SQL needed.
 export const profileOf=u=>{const m=(u&&u.user_metadata)||{};
- return {name:String(m.name||''),nameSet:Boolean(String(m.name||'').trim()),phone:String(m.phone||''),address:String(m.address||''),email:u?u.email:''};};
+ const phone=String(m.phone||'').trim();return {name:String(m.name||''),nameSet:Boolean(String(m.name||'').trim()),phone,phoneLocked:Boolean(phone),address:String(m.address||''),email:u?u.email:''};};
 
 export const normEmail=v=>String(v||'').trim().toLowerCase();
 export const normPhone=v=>{let d=String(v||'').replace(/\D/g,'');if(d.startsWith('00212'))d=d.slice(5);else if(d.startsWith('212')&&d.length>9)d=d.slice(3);if(d.startsWith('0'))d=d.slice(1);return d.length>=9?d.slice(-9):'';};

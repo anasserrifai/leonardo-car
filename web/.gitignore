@@ -1,4 +1,8 @@
+node_modules/
+.vercel/
 .env*
-*.key
-*.pem
 deploy.py
+*.keystore
+*.jks
+*.pem
+*.key

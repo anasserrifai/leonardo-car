@@ -1,4 +1,4 @@
-import {authCall,getUser,isVerified,load,cors,supabaseReady,profileOf,updateProfile,reservationMatchesUser} from './_lib.js';
+import {authCall,getUser,isVerified,load,cors,supabaseReady,profileOf,updateProfile,reservationMatchesUser,normPhone} from './_lib.js';
 const clean=d=>({access_token:d.access_token,refresh_token:d.refresh_token,expires_in:d.expires_in,user:d.user?{id:d.user.id,email:d.user.email}:null});
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');if(cors(req,res))return;
@@ -15,11 +15,15 @@ export default async function handler(req,res){
   if(req.method!=='POST')return res.status(405).json({error:'method'});
   if(action==='profile'||action==='update_profile'){
    const u=await getUser(req);if(!u)return res.status(401).json({error:'login_required',message:'Connectez-vous pour modifier votre profil.'});
-   // Nom = username, locked: never taken from client, only tel/adresse editable.
-   const existingName=profileOf(u).name.trim();
+   // Nom = username, locked. Téléphone: modifiable uniquement s'il n'a jamais été
+   // renseigné; une fois enregistré, il est lié au compte et verrouillé côté serveur.
+   const existing=profileOf(u),existingName=existing.name.trim();
+   const requestedPhone=b.phone===undefined?existing.phone:signupPhone;
+   if(existing.phoneLocked&&normPhone(requestedPhone)!==normPhone(existing.phone))
+    return res.status(409).json({error:'phone_locked',message:'Numéro déjà lié à votre compte, modification impossible.',profile:existing});
    const profile={name:existingName||String(b.name||'').trim().slice(0,80),
-    phone:String(b.phone||'').trim().slice(0,24),
-    address:String(b.address||'').trim().slice(0,240)};
+    phone:existing.phoneLocked?existing.phone:requestedPhone,
+    address:b.address===undefined?existing.address:String(b.address||'').trim().slice(0,240)};
    if(profile.name&&profile.name.length<2)return res.status(400).json({error:'name',message:'Nom complet invalide.'});
    const digits=profile.phone.replace(/\D/g,'');
    if(profile.phone&& (digits.length<9||digits.length>15||!/^[+0-9][0-9\s.\-()]*$/.test(profile.phone)))
@@ -38,7 +42,9 @@ export default async function handler(req,res){
   if(action==='signup'){
    if(password.length<8||!/^[A-Z]/.test(password))return res.status(400).json({error:'password',message:'Mot de passe: 8 caractères minimum, première lettre majuscule.'});
    if(String(b.name||'').trim().length<2)return res.status(400).json({error:'name',message:'Entrez votre nom complet.'});
-   const r=await authCall('admin/users',{email,password,email_confirm:true,user_metadata:{name:String(b.name||'').trim().slice(0,80),phone:String(b.phone||'').trim().slice(0,24)}}); if(r.ok){const s2=await authCall('token?grant_type=password',{email,password}); if(s2.ok) return res.json({ok:true,session:clean(s2.data)});} const r2=await authCall('signup',{email,password,data:{name:String(b.name||'').trim().slice(0,80),phone:String(b.phone||'').trim().slice(0,24),address:String(b.address||'').trim().slice(0,240)}});
+   const signupPhone=String(b.phone||'').trim().slice(0,24),signupDigits=signupPhone.replace(/\D/g,'');
+   if(signupPhone&&(signupDigits.length<9||signupDigits.length>15||!/^[+0-9][0-9\s.\-()]*$/.test(signupPhone)))return res.status(400).json({error:'phone',message:'Numéro de téléphone invalide.'});
+   const r=await authCall('admin/users',{email,password,email_confirm:true,user_metadata:{name:String(b.name||'').trim().slice(0,80),phone:signupPhone}}); if(r.ok){const s2=await authCall('token?grant_type=password',{email,password}); if(s2.ok) return res.json({ok:true,session:clean(s2.data)});} const r2=await authCall('signup',{email,password,data:{name:String(b.name||'').trim().slice(0,80),phone:signupPhone,address:String(b.address||'').trim().slice(0,240)}});
    if(!r2.ok)return res.status(r2.status).json({error:'signup',message:r2.data.msg||r2.data.message||'Inscription impossible.'});
    if(r2.data.access_token)return res.json({ok:true,session:clean(r2.data)}); const s3=await authCall('token?grant_type=password',{email,password}); if(s3.ok)return res.json({ok:true,session:clean(s3.data)}); return res.json({ok:true,message:'Compte créé, connectez-vous.'});
   }
@@ -57,7 +63,11 @@ export default async function handler(req,res){
   if(action==='signin'){
    const r=await authCall('token?grant_type=password',{email,password});
    if(!r.ok)return res.status(r.status).json({error:'signin',message:r.data.error_description||r.data.msg||r.data.message||'Email ou mot de passe incorrect.'});
-   
+   const loginPhone=String(b.phone||'').trim().slice(0,24),loginDigits=loginPhone.replace(/\D/g,'');
+   if(loginPhone&&loginDigits.length>=9&&loginDigits.length<=15&&/^[+0-9][0-9\s.\-()]*$/.test(loginPhone)){
+    const u=r.data.user,existing=profileOf(u);
+    if(u&&!existing.phoneLocked)await updateProfile({headers:{authorization:'Bearer '+r.data.access_token}},u,{name:existing.name,phone:loginPhone,address:existing.address});
+   }
    return res.json({ok:true,session:clean(r.data)});
   }
   if(action==='forgot'){
