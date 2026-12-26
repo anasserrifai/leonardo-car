@@ -1,0 +1,14 @@
+<!-- Supabase Dashboard > Authentication > Emails > Confirm sign up
+     Subject: LEONARDO CAR — Votre code de vérification
+     Paste this body AFTER custom SMTP (Brevo free) unlocks template editing.
+     Code only, NO {{ .ConfirmationURL }}: mail scanners prefetch links and
+     would spend the token before the user types the code. -->
+<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:32px;background:#0b0b0d;color:#f5f0e6;border-radius:16px;text-align:center">
+  <div style="font-size:28px">👑</div>
+  <h1 style="margin:8px 0;color:#d4af37;letter-spacing:2px">LEONARDO CAR</h1>
+  <p>Bienvenue ! Voici votre code de vérification :</p>
+  <p style="font-size:36px;font-weight:bold;letter-spacing:8px;color:#d4af37;margin:20px 0">{{ .Token }}</p>
+  <p style="color:#bbb">Entrez ce code dans l'application ou le site pour activer votre compte.<br>
+  مرحبا! دخل هاد الكود فالتطبيق ولا الموقع باش تفعّل حسابك.</p>
+  <p style="color:#888;font-size:12px">Si vous n'avez pas créé de compte, ignorez cet email.<br>Location de voitures — Casablanca &amp; Aéroport Mohammed V</p>
+</div>
